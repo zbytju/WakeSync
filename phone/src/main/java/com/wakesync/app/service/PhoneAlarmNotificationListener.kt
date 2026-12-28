@@ -19,6 +19,9 @@ class PhoneAlarmNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         instance = this
+        val store = PhoneSyncStore.getInstance(applicationContext)
+        com.wakesync.app.core.PhoneTriggerScheduler.scheduleNextRealTimePush(applicationContext, store)
+        PhoneSyncService.ensureGuardRunning(applicationContext, "通知监听已连接")
     }
 
     override fun onListenerDisconnected() {

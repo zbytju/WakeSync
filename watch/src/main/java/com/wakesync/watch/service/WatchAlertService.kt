@@ -154,6 +154,7 @@ class WatchAlertService : Service() {
         }
         val timeHm = AlarmScheduleEngine.formatHm(originalAlarmMs)
 
+        WatchAlarmScheduler.cancelImminentRelay()
         promoteForeground("腕醒 · $timeHm", "$displayTitle · 纯震动中")
 
         val sleepNote = WatchVibrationEngine.prepareSilentSleepWake(this)

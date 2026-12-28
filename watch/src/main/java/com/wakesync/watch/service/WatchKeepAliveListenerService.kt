@@ -31,7 +31,12 @@ class WatchKeepAliveListenerService : NotificationListenerService() {
         WatchBluetoothHelper.resolveTargetPhone(this, store)?.let { phone ->
             store.updateRuntime { it.copy(isPhoneConnected = phone.isConnected) }
         }
-        WatchAlarmScheduler.rescheduleNext(this, store)
+        WatchAlarmScheduler.rescheduleNext(
+            context = this,
+            store = store,
+            reason = "守护服务绑定恢复",
+            allowLateRecovery = true
+        )
         registerDynamicBtReceiver()
         if (rfcommServer == null) {
             rfcommServer = WatchRfcommServer(applicationContext)
@@ -63,6 +68,8 @@ class WatchKeepAliveListenerService : NotificationListenerService() {
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         runCatching {
             ContextCompat.registerReceiver(this, dynamicReceiver, filter, ContextCompat.RECEIVER_EXPORTED)

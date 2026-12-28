@@ -69,6 +69,21 @@
             </intent-filter>
         </service>
 
+        <!-- Optional zero-privacy keep-alive anchor (scoped strictly to own package, cannot read screen) -->
+        <service
+            android:name=".service.PhoneKeepAliveAccessibilityService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="腕醒防杀保活锚点（零隐私读取）"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/wakesync_phone_guard_accessibility" />
+        </service>
+
         <receiver
             android:name=".service.PhoneAlarmChangeReceiver"
             android:enabled="true"
@@ -77,12 +92,15 @@
                 <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
             <intent-filter>
                 <action android:name="com.wakesync.app.ACTION_TRIGGER_WATCH_NOW" />
                 <action android:name="com.wakesync.app.ACTION_SILENCE_WINDOW_START" />
                 <action android:name="com.wakesync.app.ACTION_SILENCE_WINDOW_END" />
+                <action android:name="com.wakesync.app.ACTION_REVIVE_GUARD" />
             </intent-filter>
         </receiver>
 

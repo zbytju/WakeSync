@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">腕醒 WakeSync</string>
+    <string name="phone_guard_a11y_desc">仅作系统级防杀保活锚点（限定腕醒自身包名、禁止读取任何屏幕内容、零耗电），防止国产系统夜间强停清空手表闹钟同步任务。</string>
 </resources>

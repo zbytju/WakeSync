@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PKG="com.wakesync.watch"
-APK_PATH="${1:-watch/build/outputs/apk/debug/WakeSync-Watch-v1.0.0-debug.apk}"
+APK_PATH="${1:-watch/build/outputs/apk/release/WakeSync-Watch-v1.0.1-release.apk}"
 ADB_BIN="${ADB_BIN:-adb}"
 SERIAL_ARG=()
 

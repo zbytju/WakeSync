@@ -37,8 +37,25 @@ class WatchAlarmReceiver : BroadcastReceiver() {
                 WatchBluetoothHelper.resolveTargetPhone(appCtx, store)?.let { phone ->
                     store.updateRuntime { it.copy(isPhoneConnected = phone.isConnected) }
                 }
-                WatchAlarmScheduler.rescheduleNext(appCtx, store)
                 store.appendLog("系统启动恢复闹钟调度")
+                WatchAlarmScheduler.rescheduleNext(
+                    context = appCtx,
+                    store = store,
+                    reason = "冷启动恢复",
+                    allowLateRecovery = true
+                )
+            }
+
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                if (store.alarms.value.isNotEmpty()) {
+                    WatchAlarmScheduler.rescheduleNext(
+                        context = appCtx,
+                        store = store,
+                        reason = "系统授时校准",
+                        allowLateRecovery = true
+                    )
+                }
             }
 
             ACTION_LOCAL_ALARM_FIRE -> {
@@ -79,7 +96,11 @@ class WatchAlarmReceiver : BroadcastReceiver() {
 
             Intent.ACTION_SCREEN_ON -> {
                 if (WatchAlarmScheduler.needsScreenOnReschedule && store.alarms.value.isNotEmpty()) {
-                    WatchAlarmScheduler.rescheduleNext(appCtx, store)
+                    WatchAlarmScheduler.rescheduleNext(
+                        context = appCtx,
+                        store = store,
+                        reason = "亮屏补挂系统闹钟"
+                    )
                 }
             }
 

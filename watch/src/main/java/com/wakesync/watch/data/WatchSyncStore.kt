@@ -64,7 +64,7 @@ class WatchSyncStore private constructor(context: Context) {
     val logs: StateFlow<List<WatchEventLog>> = _logs.asStateFlow()
 
     private val dismissedIds = HashSet<String>()
-    private val dismissedTimes = HashSet<Long>()
+    private val dismissedTimes = loadDismissedTimes()
 
     @Synchronized
     fun updateConfig(transform: (WatchConfigState) -> WatchConfigState): WatchConfigState {
@@ -119,7 +119,10 @@ class WatchSyncStore private constructor(context: Context) {
     @Synchronized
     fun markAlarmDismissed(alarmId: String, originalAlarmMs: Long) {
         if (alarmId.isNotBlank()) dismissedIds.add(alarmId)
-        if (originalAlarmMs > 0L) dismissedTimes.add(originalAlarmMs)
+        if (originalAlarmMs > 0L) {
+            dismissedTimes.add(originalAlarmMs)
+            pruneAndSaveDismissedTimes()
+        }
     }
 
     @Synchronized
@@ -191,11 +194,36 @@ class WatchSyncStore private constructor(context: Context) {
         )
     }
 
+    private fun loadDismissedTimes(): HashSet<Long> {
+        val raw = sp.getString(KEY_DISMISSED_TIMES, "").orEmpty()
+        val now = System.currentTimeMillis()
+        val result = HashSet<Long>()
+        if (raw.isBlank()) return result
+        raw.split(",").forEach { token ->
+            val ts = token.trim().toLongOrNull() ?: return@forEach
+            if (ts >= now - 24 * 3_600_000L) {
+                result.add(ts)
+            }
+        }
+        return result
+    }
+
+    private fun pruneAndSaveDismissedTimes() {
+        val cutoff = System.currentTimeMillis() - 24 * 3_600_000L
+        dismissedTimes.retainAll { it >= cutoff }
+        val encoded = dismissedTimes.sortedDescending().take(20).joinToString(",")
+        sp.edit().putString(KEY_DISMISSED_TIMES, encoded).apply()
+    }
+
     private fun loadAlarms(): List<SyncedAlarm> {
         val raw = sp.getString(KEY_ALARMS_FRAME, "").orEmpty()
         if (raw.isBlank()) return emptyList()
         val msg = WakeSyncProtocol.decode(raw) as? WireMessage.SyncList ?: return emptyList()
-        return AlarmScheduleEngine.normalizeAlarms(msg.alarms, System.currentTimeMillis())
+        return AlarmScheduleEngine.normalizeAlarms(
+            msg.alarms,
+            System.currentTimeMillis(),
+            pastGraceMs = AlarmScheduleEngine.BOOT_RECOVERY_GRACE_MS
+        )
     }
 
     private fun saveAlarms(list: List<SyncedAlarm>) {
@@ -238,6 +266,7 @@ class WatchSyncStore private constructor(context: Context) {
         private const val KEY_LAST_SYNC_AT = "last_sync_at"
         private const val KEY_LAST_SYNC_SRC = "last_sync_src"
         private const val KEY_LOGS = "event_logs"
+        private const val KEY_DISMISSED_TIMES = "dismissed_times"
 
         @Volatile
         private var instance: WatchSyncStore? = null

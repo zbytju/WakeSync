@@ -13,12 +13,16 @@ import android.provider.Settings
 import com.wakesync.app.bt.PhoneBluetoothHelper
 import com.wakesync.app.data.PhoneSyncStore
 import com.wakesync.app.service.PhoneAlarmNotificationListener
+import com.wakesync.app.service.PhoneKeepAliveAccessibilityService
+import com.wakesync.app.service.PhoneSyncService
 
 data class PhoneKeepAliveStatus(
     val batteryOptimizationIgnored: Boolean = false,
     val canScheduleExactAlarms: Boolean = true,
     val notificationListenerBound: Boolean = false,
     val bluetoothPermissionGranted: Boolean = false,
+    val residentGuardRunning: Boolean = false,
+    val accessibilityAnchorBound: Boolean = false,
     val nextTriggerArmedMs: Long = 0L,
     val hasUpcomingAlarms: Boolean = false,
     val standbyBucketLabel: String = ""
@@ -28,16 +32,18 @@ data class PhoneKeepAliveStatus(
             batteryOptimizationIgnored,
             canScheduleExactAlarms,
             notificationListenerBound,
-            bluetoothPermissionGranted
+            bluetoothPermissionGranted,
+            residentGuardRunning || accessibilityAnchorBound
         ).count { it }
 
-    val totalCount: Int = 4
+    val totalCount: Int = 5
 
     val allHealthy: Boolean
         get() = batteryOptimizationIgnored &&
             canScheduleExactAlarms &&
             notificationListenerBound &&
-            bluetoothPermissionGranted
+            bluetoothPermissionGranted &&
+            (residentGuardRunning || accessibilityAnchorBound)
 }
 
 /**
@@ -61,6 +67,8 @@ object PhoneKeepAliveHelper {
 
         val listenerBound = PhoneAlarmNotificationListener.isConnected()
         val btGranted = PhoneBluetoothHelper.hasConnectPermission(context)
+        val residentRunning = PhoneSyncService.isServiceAlive
+        val a11yBound = PhoneKeepAliveAccessibilityService.isBound || isAccessibilityAnchorEnabled(context)
 
         val bucketLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching {
@@ -87,9 +95,26 @@ object PhoneKeepAliveHelper {
             canScheduleExactAlarms = exactAlarmOk,
             notificationListenerBound = listenerBound,
             bluetoothPermissionGranted = btGranted,
+            residentGuardRunning = residentRunning,
+            accessibilityAnchorBound = a11yBound,
             nextTriggerArmedMs = armedMs,
             hasUpcomingAlarms = hasAlarms,
             standbyBucketLabel = bucketLabel
+        )
+    }
+
+    private fun isAccessibilityAnchorEnabled(context: Context): Boolean {
+        val enabled = runCatching {
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        }.getOrNull().orEmpty()
+        return enabled.contains(context.packageName) &&
+            enabled.contains("PhoneKeepAliveAccessibilityService")
+    }
+
+    fun openAccessibilitySettings(context: Context): Boolean {
+        return launchFirstAvailable(
+            context,
+            listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         )
     }
 

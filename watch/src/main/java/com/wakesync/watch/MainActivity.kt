@@ -35,4 +35,12 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        val store = WatchSyncStore.getInstance(this)
+        if (WatchAlarmScheduler.needsScreenOnReschedule && store.alarms.value.isNotEmpty()) {
+            WatchAlarmScheduler.rescheduleNext(this, store, reason = "打开界面补挂系统闹钟")
+        }
+    }
 }

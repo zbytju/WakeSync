@@ -1,5 +1,6 @@
 package com.wakesync.app.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -49,9 +50,11 @@ class PhoneSyncService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val syncMutex = Mutex()
     private var windowAutoStopJob: Job? = null
+    private var lastNotifKey: String = ""
 
     override fun onCreate() {
         super.onCreate()
+        isServiceAlive = true
         store = PhoneSyncStore.getInstance(this)
         shizukuManager = ShizukuAlarmManager(this) { st ->
             store.updateRuntime { it.copy(shizukuStatus = st) }
@@ -162,8 +165,40 @@ class PhoneSyncService : Service() {
                 promoteForeground("腕醒 · 双向联动监听中", "支持手表主动拉取同步与远程关闭")
                 openBidirectionalWindow(durationMs = 3 * 60_000L)
             }
+
+            ACTION_ENSURE_GUARD -> {
+                if (shouldStayResident()) {
+                    PhoneTriggerScheduler.scheduleNextRealTimePush(this, store)
+                    promoteResidentGuardNotification()
+                } else {
+                    stopIfNoActiveWindow()
+                }
+            }
         }
-        return START_NOT_STICKY
+        return if (shouldStayResident()) START_STICKY else START_NOT_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!shouldStayResident()) return
+        PhoneTriggerScheduler.scheduleNextRealTimePush(applicationContext, store)
+        val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = PendingIntent.getBroadcast(
+            applicationContext,
+            7299,
+            Intent(applicationContext, PhoneAlarmChangeReceiver::class.java).apply {
+                action = PhoneAlarmChangeReceiver.ACTION_REVIVE_GUARD
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            val atMs = System.currentTimeMillis() + 1_500L
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, atMs, pi)
+            }
+        }
     }
 
     private suspend fun performScanAndSync(reason: String) = syncMutex.withLock {
@@ -215,7 +250,11 @@ class PhoneSyncService : Service() {
         windowAutoStopJob = serviceScope.launch {
             delay(durationMs)
             closeBidirectionalWindow()
-            stopSelfCleanly()
+            if (shouldStayResident()) {
+                promoteResidentGuardNotification()
+            } else {
+                stopSelfCleanly()
+            }
         }
     }
 
@@ -287,18 +326,47 @@ class PhoneSyncService : Service() {
         }
     }
 
+    private fun shouldStayResident(): Boolean {
+        val cfg = store.config.value
+        return cfg.syncEnabled && cfg.keepAliveResidentGuard
+    }
+
+    private fun promoteResidentGuardNotification() {
+        val now = System.currentTimeMillis()
+        val cfg = store.config.value
+        val next = AlarmScheduleEngine.selectNextWakeTarget(
+            alarms = store.alarms.value,
+            earlyWakeMinutes = cfg.watchPrefs.earlyWakeMinutes,
+            nowMs = now
+        )
+        val title = if (next != null) {
+            "腕醒守护中 · 下次 ${AlarmScheduleEngine.formatShortDateTime(next.effectiveTriggerAtMs, now)}"
+        } else {
+            "腕醒守护中 · 等待新闹钟"
+        }
+        val text = "零轮询后台防强杀守护 · 到点自动推手表纯震动"
+        promoteForeground(title, text)
+    }
+
     private fun stopIfNoActiveWindow() {
-        if (!store.runtime.value.isPhoneAlertWindowActive) {
+        if (store.runtime.value.isPhoneAlertWindowActive) return
+        if (shouldStayResident()) {
+            promoteResidentGuardNotification()
+        } else {
             stopSelfCleanly()
         }
     }
 
     private fun stopSelfCleanly() {
+        lastNotifKey = ""
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
 
     private fun promoteForeground(title: String, text: String) {
+        val key = "$title|$text"
+        if (key == lastNotifKey) return
+        lastNotifKey = key
         val openPi = PendingIntent.getActivity(
             this,
             700,
@@ -334,6 +402,8 @@ class PhoneSyncService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceAlive = false
+        lastNotifKey = ""
         windowAutoStopJob?.cancel()
         closeBidirectionalWindow()
         shizukuManager.unregisterAndUnbind()
@@ -345,10 +415,15 @@ class PhoneSyncService : Service() {
         private const val NOTIF_ID_SYNC = 7101
         private val seqGen = AtomicLong(2000L)
 
+        @Volatile
+        var isServiceAlive: Boolean = false
+            private set
+
         const val ACTION_SCAN_AND_SYNC = "com.wakesync.app.SVC_SCAN_AND_SYNC"
         const val ACTION_TRIGGER_WATCH = "com.wakesync.app.SVC_TRIGGER_WATCH"
         const val ACTION_STOP_WATCH = "com.wakesync.app.SVC_STOP_WATCH"
         const val ACTION_OPEN_LISTEN_WINDOW = "com.wakesync.app.SVC_OPEN_LISTEN_WINDOW"
+        const val ACTION_ENSURE_GUARD = "com.wakesync.app.SVC_ENSURE_GUARD"
 
         const val EXTRA_REASON = "reason"
         const val EXTRA_ALARM_ID = "alarm_id"
@@ -399,6 +474,17 @@ class PhoneSyncService : Service() {
         fun openListenWindow(context: Context) {
             val intent = Intent(context.applicationContext, PhoneSyncService::class.java).apply {
                 action = ACTION_OPEN_LISTEN_WINDOW
+            }
+            startCompat(context.applicationContext, intent)
+        }
+
+        fun ensureGuardRunning(context: Context, reason: String = "") {
+            val store = PhoneSyncStore.getInstance(context.applicationContext)
+            val cfg = store.config.value
+            if (!cfg.syncEnabled || !cfg.keepAliveResidentGuard) return
+            val intent = Intent(context.applicationContext, PhoneSyncService::class.java).apply {
+                action = ACTION_ENSURE_GUARD
+                putExtra(EXTRA_REASON, reason)
             }
             startCompat(context.applicationContext, intent)
         }

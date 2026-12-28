@@ -2,7 +2,7 @@
 setlocal
 set PKG=com.wakesync.watch
 set APK_PATH=%~1
-if "%APK_PATH%"=="" set APK_PATH=watch\build\outputs\apk\debug\WakeSync-Watch-v1.0.0-debug.apk
+if "%APK_PATH%"=="" set APK_PATH=watch\build\outputs\apk\release\WakeSync-Watch-v1.0.1-release.apk
 
 echo ==^> Checking ADB devices...
 adb devices -l

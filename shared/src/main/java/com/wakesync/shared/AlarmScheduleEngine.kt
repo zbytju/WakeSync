@@ -4,12 +4,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+enum class ImminentRelayAction {
+    NONE,
+    FIRE_NOW,
+    RELAY_COUNTDOWN
+}
+
 /**
  * Pure, deterministic scheduling & decision logic shared by both Phone and Watch.
  */
 object AlarmScheduleEngine {
 
-    private const val RECENT_TRIGGER_GRACE_MS = 25_000L
+    const val RECENT_TRIGGER_GRACE_MS = 25_000L
+    const val BOOT_RECOVERY_GRACE_MS = 120_000L
+    const val DEFAULT_IMMINENT_RELAY_WINDOW_MS = 15 * 60_000L
+    const val BOOT_IMMINENT_RELAY_WINDOW_MS = 45 * 60_000L
     private const val DEDUPE_WINDOW_MS = 5_000L
 
     /**
@@ -19,10 +28,11 @@ object AlarmScheduleEngine {
     fun normalizeAlarms(
         raw: List<SyncedAlarm>,
         nowMs: Long,
-        maxCount: Int = WakeSyncConstants.MAX_SYNCED_ALARMS
+        maxCount: Int = WakeSyncConstants.MAX_SYNCED_ALARMS,
+        pastGraceMs: Long = 60_000L
     ): List<SyncedAlarm> {
         val sorted = raw
-            .filter { it.triggerAtMs >= nowMs - 60_000L }
+            .filter { it.triggerAtMs >= nowMs - pastGraceMs }
             .sortedBy { it.triggerAtMs }
 
         val merged = ArrayList<SyncedAlarm>()
@@ -81,17 +91,42 @@ object AlarmScheduleEngine {
         earlyWakeMinutes: Int,
         nowMs: Long,
         dismissedOriginalTimesMs: Set<Long> = emptySet(),
-        dismissedIds: Set<String> = emptySet()
+        dismissedIds: Set<String> = emptySet(),
+        pastGraceMs: Long = RECENT_TRIGGER_GRACE_MS
     ): ScheduledWakeTarget? {
-        val normalized = normalizeAlarms(alarms, nowMs)
+        val normalized = normalizeAlarms(alarms, nowMs, pastGraceMs = maxOf(60_000L, pastGraceMs))
         return normalized
             .filterNot { alarm ->
                 dismissedIds.contains(alarm.id) ||
                     dismissedOriginalTimesMs.any { kotlin.math.abs(it - alarm.triggerAtMs) <= DEDUPE_WINDOW_MS }
             }
             .map { computeEffectiveTrigger(it, earlyWakeMinutes, nowMs) }
-            .filter { it.effectiveTriggerAtMs >= nowMs - RECENT_TRIGGER_GRACE_MS }
+            .filter { it.effectiveTriggerAtMs >= nowMs - pastGraceMs }
             .minByOrNull { it.effectiveTriggerAtMs }
+    }
+
+    /**
+     * Decides whether the Watch needs an in-process imminent relay fallback when the watch OEM
+     * power manager silently drops `setAlarmClock()` while screen is OFF (e.g., exiting deep sleep
+     * seconds or minutes before the alarm while the user is still asleep).
+     */
+    fun evaluateImminentRelay(
+        effectiveTriggerAtMs: Long,
+        nowMs: Long,
+        registeredClockMatches: Boolean,
+        maxRelayWindowMs: Long = DEFAULT_IMMINENT_RELAY_WINDOW_MS,
+        pastGraceMs: Long = RECENT_TRIGGER_GRACE_MS
+    ): ImminentRelayAction {
+        val remainingMs = effectiveTriggerAtMs - nowMs
+        if (remainingMs <= 0L) {
+            return if (remainingMs >= -pastGraceMs) ImminentRelayAction.FIRE_NOW else ImminentRelayAction.NONE
+        }
+        if (registeredClockMatches) return ImminentRelayAction.NONE
+        return if (remainingMs <= maxRelayWindowMs) {
+            ImminentRelayAction.RELAY_COUNTDOWN
+        } else {
+            ImminentRelayAction.NONE
+        }
     }
 
     /**

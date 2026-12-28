@@ -1,16 +1,19 @@
 package com.wakesync.app
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.wakesync.app.data.PhoneSyncStore
+import com.wakesync.app.service.PhoneAlarmNotificationListener
 import com.wakesync.app.service.PhoneSyncService
 import com.wakesync.app.shizuku.ShizukuAlarmManager
 import com.wakesync.app.ui.PhoneMainScreen
@@ -39,6 +42,13 @@ class MainActivity : ComponentActivity() {
 
         // Open short-lived listener while app is open so watch can pull immediately,
         // and auto-sync alarms if Bluetooth permission is already granted
+        if (!PhoneAlarmNotificationListener.isConnected()) {
+            runCatching {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, PhoneAlarmNotificationListener::class.java)
+                )
+            }
+        }
         PhoneSyncService.openListenWindow(this)
         if (com.wakesync.app.bt.PhoneBluetoothHelper.hasConnectPermission(this)) {
             PhoneSyncService.requestScanAndSync(this, "打开应用自动同步")

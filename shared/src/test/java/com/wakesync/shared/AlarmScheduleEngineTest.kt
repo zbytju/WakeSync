@@ -86,4 +86,56 @@ class AlarmScheduleEngineTest {
             )
         )
     }
+
+    @Test
+    fun imminentRelayHandlesColdBootBeforeAndSlightlyAfterAlarm() {
+        val alarmAt = 1_798_320_600_000L // 05:30:00
+        // 05:29:41 (19s before alarm), screen-off BmPowerManager dropped setAlarmClock
+        assertEquals(
+            ImminentRelayAction.RELAY_COUNTDOWN,
+            AlarmScheduleEngine.evaluateImminentRelay(
+                effectiveTriggerAtMs = alarmAt,
+                nowMs = alarmAt - 19_000L,
+                registeredClockMatches = false,
+                maxRelayWindowMs = AlarmScheduleEngine.BOOT_IMMINENT_RELAY_WINDOW_MS,
+                pastGraceMs = AlarmScheduleEngine.BOOT_RECOVERY_GRACE_MS
+            )
+        )
+        // If setAlarmClock actually registered, no relay WakeLock needed
+        assertEquals(
+            ImminentRelayAction.NONE,
+            AlarmScheduleEngine.evaluateImminentRelay(
+                effectiveTriggerAtMs = alarmAt,
+                nowMs = alarmAt - 19_000L,
+                registeredClockMatches = true
+            )
+        )
+        // Cold boot finished 40s late -> still within boot recovery grace -> fire immediately
+        val target = AlarmScheduleEngine.selectNextWakeTarget(
+            alarms = listOf(SyncedAlarm("a_0530", alarmAt, "早起")),
+            earlyWakeMinutes = 0,
+            nowMs = alarmAt + 40_000L,
+            pastGraceMs = AlarmScheduleEngine.BOOT_RECOVERY_GRACE_MS
+        )
+        assertNotNull(target)
+        assertEquals(
+            ImminentRelayAction.FIRE_NOW,
+            AlarmScheduleEngine.evaluateImminentRelay(
+                effectiveTriggerAtMs = target!!.effectiveTriggerAtMs,
+                nowMs = alarmAt + 40_000L,
+                registeredClockMatches = false,
+                pastGraceMs = AlarmScheduleEngine.BOOT_RECOVERY_GRACE_MS
+            )
+        )
+        // Far-future alarm (7h away) while screen is off -> wait for screen-on, do not hold WakeLock
+        assertEquals(
+            ImminentRelayAction.NONE,
+            AlarmScheduleEngine.evaluateImminentRelay(
+                effectiveTriggerAtMs = alarmAt,
+                nowMs = alarmAt - 7 * 3_600_000L,
+                registeredClockMatches = false,
+                maxRelayWindowMs = AlarmScheduleEngine.BOOT_IMMINENT_RELAY_WINDOW_MS
+            )
+        )
+    }
 }

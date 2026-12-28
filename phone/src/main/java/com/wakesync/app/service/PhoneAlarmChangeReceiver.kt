@@ -57,8 +57,14 @@ class PhoneAlarmChangeReceiver : BroadcastReceiver() {
             }
 
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                PhoneSyncService.requestScanAndSync(appCtx, "系统重启恢复闹钟同步")
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                PhoneSyncService.requestScanAndSync(appCtx, "系统重启或时间变更恢复同步")
+            }
+
+            ACTION_REVIVE_GUARD -> {
+                PhoneSyncService.ensureGuardRunning(appCtx, "后台守护自愈")
             }
 
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
@@ -101,6 +107,7 @@ class PhoneAlarmChangeReceiver : BroadcastReceiver() {
         const val ACTION_TRIGGER_WATCH_NOW = "com.wakesync.app.ACTION_TRIGGER_WATCH_NOW"
         const val ACTION_SILENCE_WINDOW_START = "com.wakesync.app.ACTION_SILENCE_WINDOW_START"
         const val ACTION_SILENCE_WINDOW_END = "com.wakesync.app.ACTION_SILENCE_WINDOW_END"
+        const val ACTION_REVIVE_GUARD = "com.wakesync.app.ACTION_REVIVE_GUARD"
 
         const val EXTRA_ALARM_ID = "alarm_id"
         const val EXTRA_ALARM_LABEL = "alarm_label"

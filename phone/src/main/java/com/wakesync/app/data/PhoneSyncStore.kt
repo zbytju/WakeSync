@@ -37,7 +37,8 @@ data class PhoneConfigState(
     val targetWatchName: String = "",
     val watchPrefs: WatchSyncPrefs = WatchSyncPrefs(),
     val autoSilencePhoneOnWatchDismiss: Boolean = true,
-    val preferShizukuFullScan: Boolean = true
+    val preferShizukuFullScan: Boolean = true,
+    val keepAliveResidentGuard: Boolean = true
 )
 
 data class PhoneRuntimeState(
@@ -123,7 +124,8 @@ class PhoneSyncStore private constructor(context: Context) {
             targetWatchName = sp.getString(KEY_WATCH_NAME, "").orEmpty(),
             watchPrefs = prefs,
             autoSilencePhoneOnWatchDismiss = sp.getBoolean(KEY_AUTO_SILENCE_PHONE, true),
-            preferShizukuFullScan = sp.getBoolean(KEY_PREFER_SHIZUKU, true)
+            preferShizukuFullScan = sp.getBoolean(KEY_PREFER_SHIZUKU, true),
+            keepAliveResidentGuard = sp.getBoolean(KEY_KEEP_ALIVE_GUARD, true)
         )
     }
 
@@ -140,6 +142,7 @@ class PhoneSyncStore private constructor(context: Context) {
             .putInt(KEY_SNOOZE_MIN, cfg.watchPrefs.snoozeMinutes)
             .putBoolean(KEY_AUTO_SILENCE_PHONE, cfg.autoSilencePhoneOnWatchDismiss)
             .putBoolean(KEY_PREFER_SHIZUKU, cfg.preferShizukuFullScan)
+            .putBoolean(KEY_KEEP_ALIVE_GUARD, cfg.keepAliveResidentGuard)
             .apply()
     }
 
@@ -204,6 +207,7 @@ class PhoneSyncStore private constructor(context: Context) {
         private const val KEY_SNOOZE_MIN = "snooze_min"
         private const val KEY_AUTO_SILENCE_PHONE = "auto_silence_phone"
         private const val KEY_PREFER_SHIZUKU = "prefer_shizuku"
+        private const val KEY_KEEP_ALIVE_GUARD = "keep_alive_guard"
         private const val KEY_ALARMS_FRAME = "alarms_frame"
         private const val KEY_LAST_SYNC_AT = "last_sync_at"
         private const val KEY_LAST_SYNC_MSG = "last_sync_msg"

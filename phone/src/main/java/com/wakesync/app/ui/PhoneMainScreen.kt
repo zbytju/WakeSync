@@ -267,12 +267,17 @@ fun PhoneMainScreen(
                         onOpenNotificationListenerSettings()
                         refreshTick++
                     },
+                    onOpenAccessibilityAnchor = {
+                        PhoneKeepAliveHelper.openAccessibilitySettings(context)
+                        refreshTick++
+                    },
                     onOpenAutoStart = {
                         PhoneKeepAliveHelper.openAutoStartOrAppDetails(context)
                         refreshTick++
                     },
                     onRearmSchedule = {
                         PhoneTriggerScheduler.scheduleNextRealTimePush(context, store)
+                        PhoneSyncService.ensureGuardRunning(context, "手动重挂守护")
                         PhoneSyncService.requestScanAndSync(context, "保活自检重新挂起排程")
                         refreshTick++
                     }
@@ -365,6 +370,20 @@ fun PhoneMainScreen(
                         onCheckedChange = { v ->
                             store.updateConfig { it.copy(preferShizukuFullScan = v) }
                             PhoneSyncService.requestScanAndSync(context, "切换扫描策略")
+                        }
+                    )
+                    PhoneSwitchRow(
+                        title = "后台防杀常驻守护（推荐）",
+                        subtitle = "零轮询静默状态栏常驻，防止系统夜间清理强停清空闹钟排程",
+                        checked = cfg.keepAliveResidentGuard,
+                        onCheckedChange = { v ->
+                            store.updateConfig { it.copy(keepAliveResidentGuard = v) }
+                            if (v) {
+                                PhoneSyncService.ensureGuardRunning(context, "开启常驻守护")
+                            } else {
+                                PhoneSyncService.requestScanAndSync(context, "切换为按需模式")
+                            }
+                            refreshTick++
                         }
                     )
                 }
@@ -492,6 +511,7 @@ private fun KeepAliveSelfCheckCard(
     onOpenBatteryOpt: () -> Unit,
     onOpenExactAlarm: () -> Unit,
     onOpenNotifListener: () -> Unit,
+    onOpenAccessibilityAnchor: () -> Unit,
     onOpenAutoStart: () -> Unit,
     onRearmSchedule: () -> Unit
 ) {
@@ -585,10 +605,26 @@ private fun KeepAliveSelfCheckCard(
                 onAction = onOpenNotifListener
             )
             KeepAliveCheckRow(
-                title = "系统应用启动管理（防国产 ROM 强杀）",
-                detail = "建议关闭自动管理，允许自启动、关联启动与后台活动",
-                ok = status.batteryOptimizationIgnored && status.notificationListenerBound,
-                actionLabel = "去设置",
+                title = "夜间防强停守护（常驻服务 / 无障碍锚点）",
+                detail = when {
+                    status.residentGuardRunning && status.accessibilityAnchorBound ->
+                        "双锚点在线（常驻静默守护 + 零隐私无障碍锚点）"
+                    status.residentGuardRunning ->
+                        "常驻静默守护运行中；可再开无障碍锚点防极限查杀"
+                    status.accessibilityAnchorBound ->
+                        "零隐私无障碍防杀锚点已绑定"
+                    else ->
+                        "未启用常驻防杀，国产系统夜间可能强停清空闹钟"
+                },
+                ok = status.residentGuardRunning || status.accessibilityAnchorBound,
+                actionLabel = if (status.accessibilityAnchorBound) "已开启" else "无障碍锚点",
+                onAction = onOpenAccessibilityAnchor
+            )
+            KeepAliveCheckRow(
+                title = "系统应用启动管理（请务必手动核对）",
+                detail = "需关闭「自动管理」，打开允许自启动、关联启动与后台活动（系统不开放读取状态）",
+                ok = status.residentGuardRunning && status.accessibilityAnchorBound,
+                actionLabel = "去核对",
                 onAction = onOpenAutoStart
             )
 

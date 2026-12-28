@@ -13,8 +13,8 @@ android {
         applicationId = "com.wakesync.watch"
         minSdk = 28
         targetSdk = 30
-        versionCode = 10000
-        versionName = "1.0.0"
+        versionCode = 10001
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -67,7 +67,7 @@ android {
 }
 
 base {
-    archivesName.set("WakeSync-Watch-v1.0.0")
+    archivesName.set("WakeSync-Watch-v1.0.1")
 }
 
 dependencies {

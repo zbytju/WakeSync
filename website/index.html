@@ -436,7 +436,7 @@
         <div class="hero-copy">
           <div class="hero-eyebrow hero-anim" style="--d: 70ms;">
             <span class="hero-eyebrow-dot"></span>
-            <span><span data-bind="versionTag">v1.0.0</span> 正式发布 · 双端离线协同 · 纯震动无声起床</span>
+            <span><span data-bind="versionTag">v1.0.1</span> 正式发布 · 双端离线协同 · 纯震动无声起床</span>
           </div>
 
           <h1 class="hero-title">
@@ -465,7 +465,7 @@
             </div>
 
             <div class="download-meta tabular-nums">
-              <span data-bind="versionTag">v1.0.0</span>
+              <span data-bind="versionTag">v1.0.1</span>
               <span class="sep">·</span>
               <span>手机版 19 MB / 手表版 19 MB</span>
               <span class="sep">·</span>
@@ -647,7 +647,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <h3 class="bento-title">手机端保活自检卡片</h3>
-              <p class="bento-text">同步页内置实时「后台保活自检」卡片，直观显示 Doze 白名单、精确闹钟权限、通知监听防杀锚点与系统待机分组，一键直达电池优化与系统应用启动管理。</p>
+              <p class="bento-text">内置零轮询静默常驻防杀守护与可选零隐私自身包名无障碍锚点，配合同步页实时「后台保活自检」卡片，直观显示 Doze 白名单、精确闹钟权限、通知监听与常驻防杀状态，一键直达电池优化与系统应用启动管理。</p>
             </div>
             <div class="tag-row">
               <span class="soft-tag">一键电池优化</span>
@@ -662,10 +662,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
               </div>
               <h3 class="bento-title">安装指引：手表端无需 Shizuku，一条 ADB 命令搞定</h3>
-              <p class="bento-text">手机端直接安装 <code>WakeSync-Phone-v1.0.0-release.apk</code> 并按首页自检卡片放行即可（可选配合 Shizuku 扫描更完整的闹钟列表）。手表端<strong>无需安装 Shizuku</strong>，连接手表 ADB 后运行附带脚本即可一步完成安装、Doze 白名单、防强杀绑定与息屏收尾授权：</p>
+              <p class="bento-text">手机端直接安装 <code>WakeSync-Phone-v1.0.1-release.apk</code> 并按首页自检卡片放行即可（可选配合 Shizuku 扫描更完整的闹钟列表）。手表端<strong>无需安装 Shizuku</strong>，连接手表 ADB 后运行附带脚本即可一步完成安装、Doze 白名单、防强杀绑定与息屏收尾授权：</p>
             </div>
             <pre class="code-box"><span class="c-muted"># macOS / Linux（Windows 请运行 install_and_grant_watch_adb.bat）</span>
-<span class="c-green">bash</span> scripts/install_and_grant_watch_adb.sh WakeSync-Watch-v1.0.0-release.apk</pre>
+<span class="c-green">bash</span> scripts/install_and_grant_watch_adb.sh WakeSync-Watch-v1.0.1-release.apk</pre>
           </article>
 
           <article class="bento-card privacy-strip span-12 reveal" style="--stagger: 0ms;">
@@ -722,7 +722,7 @@
           </div>
 
           <div class="download-meta tabular-nums">
-            <span data-bind="versionTag">v1.0.0</span>
+            <span data-bind="versionTag">v1.0.1</span>
             <span class="sep">·</span>
             <span>手机 Android 10+ / 手表 Android 9+</span>
             <span class="sep">·</span>
@@ -763,14 +763,14 @@
 
   <script>
     const APP_CONFIG = {
-      version: '1.0.0',
-      versionTag: 'v1.0.0',
+      version: '1.0.1',
+      versionTag: 'v1.0.1',
       hubUrl: 'https://develop.fanghai.xyz/',
       githubUrl: 'https://github.com/zbytju/WakeSync',
-      phoneDirectUrl: 'https://github.com/zbytju/WakeSync/releases/download/v1.0.0/WakeSync-Phone-v1.0.0-release.apk',
-      phoneBackupUrl: 'https://trans.fanghai.xyz/d/E0szWtK6cY3ttk0t',
-      watchDirectUrl: 'https://github.com/zbytju/WakeSync/releases/download/v1.0.0/WakeSync-Watch-v1.0.0-release.apk',
-      watchBackupUrl: 'https://trans.fanghai.xyz/d/PHXNs8WxOH8DDk78'
+      phoneDirectUrl: 'https://github.com/zbytju/WakeSync/releases/download/v1.0.1/WakeSync-Phone-v1.0.1-release.apk',
+      phoneBackupUrl: 'https://trans.fanghai.xyz/d/mXi2QzAOnv2PO2R0',
+      watchDirectUrl: 'https://github.com/zbytju/WakeSync/releases/download/v1.0.1/WakeSync-Watch-v1.0.1-release.apk',
+      watchBackupUrl: 'https://trans.fanghai.xyz/d/HTRmriEa-HGTudhu'
     };
 
     const faviconEl = document.querySelector('link[rel="icon"]');
@@ -922,5 +922,6 @@
       }
     })();
   </script>
+  <script defer src="/assets/tech-fx.js?v=bac009ef"></script>
 </body>
 </html>
